@@ -58,35 +58,37 @@ export function LandingHero({
   };
 
   return (
-        <section className="flex min-h-[calc(100vh-56px)] items-center bg-white py-8 sm:min-h-[calc(100vh-64px)] sm:py-12">
-          <div className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-center gap-8 px-4 sm:gap-10 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
-            {/* Left Column: Clean Title */}
-                <div className="text-center lg:col-span-6 lg:text-left">
-                  <h1 className="font-display text-[32px] font-bold leading-[1.08] tracking-tight text-[#454545] sm:text-[48px] lg:text-[58px]">
-                    Remove Image Background
-                  </h1>
+    <section className="flex min-h-[calc(100vh-56px)] items-center bg-white py-8 sm:min-h-[calc(100vh-64px)] sm:py-12">
+      <div className="mx-auto grid w-full max-w-[1080px] grid-cols-1 items-center gap-8 px-4 sm:gap-10 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+        {/* Left Column: Clean Title */}
+        <div className="text-center lg:col-span-6 lg:text-left">
+          <h1 className="font-display text-[32px] font-bold leading-[1.08] tracking-tight text-[#454545] sm:text-[48px] lg:text-[58px]">
+            Remove Image Background
+          </h1>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-base font-semibold text-[#454545] sm:mt-5 sm:gap-2.5 sm:text-[21px] lg:justify-start">
-                      <span>100% Automatically and</span>
-                        <span className="inline-flex items-center rounded-full bg-[#0F70E6] px-3.5 py-0.5 text-sm font-bold text-white sm:px-4 sm:text-lg">
-                          Free
-                        </span>
-                    </div>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-base font-semibold text-[#454545] sm:mt-5 sm:gap-2.5 sm:text-[21px] lg:justify-start">
+            <span>100% Automatically and</span>
+            <span className="inline-flex items-center rounded-full bg-[#0F70E6] px-3.5 py-0.5 text-sm font-bold text-white sm:px-4 sm:text-lg">
+              Free
+            </span>
+          </div>
 
-                      <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-slate-500 sm:mt-5 lg:mx-0">
-                        Powered by free open-source BiRefNet AI. Download transparent cutouts in Low,
-                        Medium, 1920px HD, or Original size.
-                      </p>
-                  </div>
+          <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-slate-500 sm:mt-5 lg:mx-0">
+            Powered by free open-source BiRefNet AI. Download transparent cutouts in Low,
+            Medium, 1920px HD, or Original size.
+          </p>
+        </div>
 
-                  {/* Right Column: Upload Card + Samples */}
-                  <div className="lg:col-span-6">
-                    <div
-                      onDragOver={handleCardDragOver}
-                      onDragLeave={handleCardDragLeave}
-                      onDrop={handleCardDrop}
-                              ? "scale-[1.01] border-2 border-dashed border-[#0F70E6] bg-[#0F70E6]/[0.03] shadow-[0_18px_60px_rgba(15,112,230,0.16)]"
-                              : "border border-slate-100 shadow-[0_16px_64px_rgba(15,23,42,0.08)]"
+        {/* Right Column: Upload Card + Samples */}
+        <div className="lg:col-span-6">
+          <div
+            onDragOver={handleCardDragOver}
+            onDragLeave={handleCardDragLeave}
+            onDrop={handleCardDrop}
+            className={`relative rounded-[24px] bg-white px-4 py-9 text-center transition-all sm:rounded-[28px] sm:px-12 sm:py-16 ${
+              isCardDragging
+                ? "scale-[1.01] border-2 border-dashed border-[#0F70E6] bg-[#0F70E6]/[0.03] shadow-[0_18px_60px_rgba(15,112,230,0.16)]"
+                : "border border-slate-100 shadow-[0_16px_64px_rgba(15,23,42,0.08)]"
             }`}
           >
             <CapsuleButton size="lg" onClick={onTriggerUpload}>

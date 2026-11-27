@@ -140,10 +140,12 @@ export function StudioEditor({
                 title="Compare Before / After"
                 disabled={activeItem.status !== "ready"}
                 onClick={() => setCompareMode((prev) => !prev)}
-                      ? "bg-[#0F70E6]/10 text-[#0F70E6]"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-[#454545]"
-                    }`}
-          >
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 sm:px-3.5 sm:text-[13px] ${
+                  compareMode
+                    ? "bg-[#0F70E6]/10 text-[#0F70E6]"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#454545]"
+                }`}
+              >
             <Columns2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             <span>Compare</span>
           </button>
@@ -462,9 +464,11 @@ export function StudioEditor({
                               tier.defaultQuality,
                             );
                           }}
-                                ? "border-[1.5px] border-[#05F283] bg-[#141618] text-[#05F283] shadow-sm hover:bg-[#1e2124]"
-                                : "border border-slate-200 bg-white text-[#454545] shadow-2xs hover:border-[#05F283] hover:text-[#141618]"
-                              }`}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-all disabled:opacity-50 sm:gap-2 sm:px-4 ${
+                            isHd
+                              ? "border-[1.5px] border-[#05F283] bg-[#141618] text-[#05F283] shadow-sm hover:bg-[#1e2124]"
+                              : "border border-slate-200 bg-white text-[#454545] shadow-2xs hover:border-[#05F283] hover:text-[#141618]"
+                          }`}
                 >
                   {busy ? (
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
@@ -502,10 +506,12 @@ export function StudioEditor({
                       <button
                         type="button"
                         onClick={() => onSelectItem(item.id)}
-                              ? "border-[#0F70E6] ring-2 ring-[#0F70E6]/25"
-                              : "border-slate-200 hover:border-slate-300"
-                            }`}
-                >
+                        className={`relative h-12 w-12 overflow-hidden rounded-2xl border-2 bg-white checkerboard-sm transition-all sm:h-14 sm:w-14 ${
+                          isSelected
+                            ? "border-[#0F70E6] ring-2 ring-[#0F70E6]/25"
+                            : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.cutoutUrl ?? item.originalUrl}
