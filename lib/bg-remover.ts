@@ -80,12 +80,12 @@ export async function runBackgroundRemoval(
   const intervalId =
     typeof window !== "undefined" && onProgress
       ? window.setInterval(() => {
-          progressTick = Math.min(88, progressTick + 6);
-          onProgress(
-            progressTick,
-            progressTick < 48 ? "Loading AI model..." : "Removing background...",
-          );
-        }, 600)
+        progressTick = Math.min(88, progressTick + 6);
+        onProgress(
+          progressTick,
+          progressTick < 48 ? "Loading AI model..." : "Removing background...",
+        );
+      }, 600)
       : null;
 
   try {
