@@ -1,146 +1,116 @@
 import type { ExportFormat, ExportResolution } from "./types";
 
-let preloadPromise: Promise<void> | null = null;
-let onnxConfigured = false;
+type ProgressListener = (percent: number, label: string) => void;
+
+let warmupStarted = false;
 
 /**
- * Shared config used by both preload() and removeBackground() so @imgly/background-removal's
- * internal memoized session cache hits 100% (JSON.stringify ignores the progress callback).
- */
-const BASE_REMOVAL_CONFIG = {
-  model: "isnet_quint8" as const,
-  device: "gpu" as const,
-  output: {
-    format: "image/png" as const,
-    quality: 1,
-  },
-};
-
-function formatProgressLabel(key: string): string {
-  if (key.startsWith("fetch:")) {
-    return "Loading AI model...";
-  }
-  if (key.includes("inference") || key.startsWith("compute:")) {
-    return "Removing background...";
-  }
-  return "Refining edges...";
-}
-
-/**
- * Downscales oversized images (>2048px) before AI matting so decoding, mask resizing,
+ * Downscales oversized images (>2048px) before AI matting so upload, decoding,
  * and PNG encoding stay fast while still exceeding 1920px HD output.
  */
-async function prepareInputSource(source: Blob | string): Promise<Blob | string> {
-  if (typeof window === "undefined") return source;
-  try {
-    const objectUrl =
-      typeof source === "string" ? source : URL.createObjectURL(source);
-    try {
-      const img = await loadHtmlImage(objectUrl);
-      const maxEdge = Math.max(img.naturalWidth, img.naturalHeight);
-      if (maxEdge <= 2048 || maxEdge === 0) {
-        return source;
-      }
-      const scale = 2048 / maxEdge;
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.naturalWidth * scale);
-      canvas.height = Math.round(img.naturalHeight * scale);
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return source;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const resizedBlob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", 0.94),
-      );
-      return resizedBlob ?? source;
-    } finally {
-      if (typeof source !== "string") {
-        URL.revokeObjectURL(objectUrl);
-      }
+async function prepareUploadBlob(source: Blob | string): Promise<Blob> {
+  let rawBlob: Blob;
+  if (typeof source === "string") {
+    const res = await fetch(source);
+    if (!res.ok) {
+      throw new Error("Failed to read source image.");
     }
-  } catch {
-    return source;
+    rawBlob = await res.blob();
+  } else {
+    rawBlob = source;
   }
-}
 
-async function configureOnnxRuntime(): Promise<void> {
-  if (onnxConfigured) return;
-  onnxConfigured = true;
+  if (typeof window === "undefined") return rawBlob;
+
+  const rawUrl = URL.createObjectURL(rawBlob);
   try {
-    const [webgpuMod, wasmMod] = await Promise.all([
-      import("onnxruntime-web/webgpu").catch(() => null),
-      import("onnxruntime-web").catch(() => null),
-    ]);
-    for (const mod of [webgpuMod?.default, wasmMod?.default]) {
-      if (!mod) continue;
-      mod.env.logLevel = "error";
-      const originalCreate = mod.InferenceSession.create;
-      mod.InferenceSession.create = function (
-        this: unknown,
-        model: unknown,
-        options?: Record<string, unknown>,
-        ...rest: unknown[]
-      ) {
-        const mergedOptions =
-          options && typeof options === "object"
-            ? { logSeverityLevel: 3, ...options }
-            : { logSeverityLevel: 3 };
-        return (originalCreate as (...args: unknown[]) => Promise<unknown>).call(
-          this,
-          model,
-          mergedOptions,
-          ...rest,
-        );
-      } as typeof mod.InferenceSession.create;
+    const img = await loadHtmlImage(rawUrl);
+    const maxEdge = Math.max(img.naturalWidth, img.naturalHeight);
+    if (maxEdge <= 2048 || maxEdge === 0) {
+      return rawBlob;
     }
+
+    const scale = 2048 / maxEdge;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return rawBlob;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    const resizedBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    );
+    return resizedBlob ?? rawBlob;
   } catch {
-    // Ignore if runtime configuration fails
+    return rawBlob;
+  } finally {
+    URL.revokeObjectURL(rawUrl);
   }
 }
 
 /**
- * Quietly preloads the @imgly/background-removal WebGPU/WASM/ONNX session in the browser
- * so the first user upload runs immediately.
+ * Quietly warms the server-side BiRefNet Lite model on mount
+ * so the first user upload runs without cold-start delay.
  */
 export function preloadBackgroundModel(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (!preloadPromise) {
-    preloadPromise = configureOnnxRuntime()
-      .then(() => import("@imgly/background-removal"))
-      .then(({ preload }) => preload(BASE_REMOVAL_CONFIG))
-      .catch(() => {
-        preloadPromise = null;
-      });
-  }
-  return preloadPromise;
+  if (typeof window === "undefined" || warmupStarted) return Promise.resolve();
+  warmupStarted = true;
+  return fetch("/api/remove-bg")
+    .then(() => undefined)
+    .catch(() => undefined);
 }
 
 /**
- * Runs real in-browser AI background removal (WebGPU when available, multi-threaded SIMD WASM fallback).
+ * Removes background using our free Next.js BiRefNet Lite API (/api/remove-bg).
  */
 export async function runBackgroundRemoval(
   source: Blob | string,
-  onProgress?: (percent: number, label: string) => void,
+  onProgress?: ProgressListener,
 ): Promise<Blob> {
-  const [, { removeBackground }, prepared] = await Promise.all([
-    configureOnnxRuntime(),
-    import("@imgly/background-removal"),
-    prepareInputSource(source),
-  ]);
+  onProgress?.(10, "Preparing image...");
+  const uploadBlob = await prepareUploadBlob(source);
 
-  const blob = await removeBackground(prepared, {
-    ...BASE_REMOVAL_CONFIG,
-    progress: (key, current, total) => {
-      if (!onProgress) return;
-      const ratio = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
-      const isFetch = key.startsWith("fetch:");
-      const percent = isFetch ? Math.round(ratio * 55) : Math.round(55 + ratio * 45);
-      onProgress(percent, formatProgressLabel(key));
-    },
-  });
+  onProgress?.(28, "Removing background...");
 
-  return blob;
+  let progressTick = 28;
+  const intervalId =
+    typeof window !== "undefined" && onProgress
+      ? window.setInterval(() => {
+          progressTick = Math.min(88, progressTick + 6);
+          onProgress(
+            progressTick,
+            progressTick < 48 ? "Loading AI model..." : "Removing background...",
+          );
+        }, 600)
+      : null;
+
+  try {
+    const formData = new FormData();
+    formData.append("image", uploadBlob, "input.png");
+
+    const response = await fetch("/api/remove-bg", {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      throw new Error(payload?.error ?? `Server error (${response.status}).`);
+    }
+
+    onProgress?.(94, "Finalizing transparent cutout...");
+    return await response.blob();
+  } finally {
+    if (intervalId !== null) {
+      window.clearInterval(intervalId);
+    }
+  }
 }
 
 export function loadHtmlImage(src: string): Promise<HTMLImageElement> {

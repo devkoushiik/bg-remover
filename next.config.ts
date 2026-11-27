@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: ["sharp", "onnxruntime-node"],
   turbopack: {
     rules: {
       "*.css": {

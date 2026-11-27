@@ -27,7 +27,7 @@ const newsreader = Newsreader({
 export const metadata: Metadata = {
   title: "remove.bg Studio — Remove Image Background 100% Automatically and Free",
   description:
-    "Remove image backgrounds automatically in seconds with in-browser AI. Download transparent cutouts in Low, Medium, 1920px HD, or Original size.",
+    "Remove image backgrounds automatically in seconds with open-source BiRefNet AI. Download transparent cutouts in Low, Medium, 1920px HD, or Original size.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

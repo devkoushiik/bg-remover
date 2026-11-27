@@ -24,7 +24,7 @@ export function BgRemoverApp() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
 
-  // Warm up ONNX/WASM/WebGPU background removal session immediately on mount
+  // Warm up server-side BiRefNet Lite background removal model immediately on mount
   useEffect(() => {
     const timer = setTimeout(() => {
       preloadBackgroundModel();
@@ -60,17 +60,19 @@ export function BgRemoverApp() {
 
       const cutoutUrl = URL.createObjectURL(resultBlob);
       setItems((prev) =>
-        prev.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                status: "ready",
-                progress: 100,
-                progressLabel: "Done",
-                cutoutUrl,
-              }
-            : item,
-        ),
+        prev.map((item) => {
+          if (item.id !== id) return item;
+          if (item.cutoutUrl) {
+            URL.revokeObjectURL(item.cutoutUrl);
+          }
+          return {
+            ...item,
+            status: "ready",
+            progress: 100,
+            progressLabel: "Done",
+            cutoutUrl,
+          };
+        }),
       );
     } catch (err) {
       const message =
